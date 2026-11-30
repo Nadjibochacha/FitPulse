@@ -66,6 +66,20 @@ docker exec -it mongo1 mongosh --eval "rs.status().members.map(m => ({name: m.na
 
 ```
 
+For MongoDB Compass on Windows, connect to the Docker primary with:
+
+```
+mongodb://localhost:27020/?directConnection=true
+```
+
+Before running Python scripts or the API from Windows PowerShell, set the same connection string in that terminal:
+
+```powershell
+$env:MONGO_URI = "mongodb://localhost:27020/?directConnection=true"
+```
+
+This direct connection targets `mongo1` for local development. For failover testing, run the client inside the Docker network and use the replica-set URI from `database.py`.
+
 ### 3. Install Python Dependencies
 
 ```
@@ -77,10 +91,11 @@ pip install -r requirements.txt
 
 ### 4. Seed Synthetic Data & Run Query Benchmarks
 
+> **Warning:** `data_generator/seed.py` deletes all existing `users` and `activities` before inserting sample data. Run it only when replacing those collections is intentional.
+
 ```
 python data_generator/seed.py
-python queries/run_queries.py
-
+python tests/benchmark_all_queries.py
 ```
 
 ### 5. Start the FastAPI Backend & Streamlit Dashboard
