@@ -6,7 +6,7 @@ services:
     restart: unless-stopped
     command: ["mongod", "--replSet", "rs0", "--port", "27017", "--bind_ip_all"]
     ports:
-      - "27020:27017"
+      - "27017:27017"
     volumes:
       - mongo1_data:/data/db
     networks:

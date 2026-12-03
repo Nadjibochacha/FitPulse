@@ -9,11 +9,8 @@ from typing import Any
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from database import get_db
+from queries.queries import ingest_activity_q1
 
-try:
-    from queries.queries import ingest_activity_q1
-except ImportError:
-    from queries.dev_a_queries import ingest_activity_q1
 
 CITIES = {
     "Constantine": [6.6147, 36.3650],

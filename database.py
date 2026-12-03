@@ -31,11 +31,11 @@ def init_indexes(db=None) -> None:
     users = db["users"]
     activities = db["activities"]
 
-    # Users collection indexes (Q3 profile updates & Q6 streak leaderboard)
+    # Users collection indexes
     users.create_index([("user_id", pymongo.ASCENDING)], unique=True, name="idx_user_id_unique")
     users.create_index([("current_streak", pymongo.DESCENDING)], name="idx_user_streak_desc")
 
-    # Activities collection indexes (Q2 recent timeline, Q4 24h multi-city, Q5 daily calories)
+    # Activities collection indexes
     activities.create_index(
         [("user_id", pymongo.ASCENDING), ("timestamp", pymongo.DESCENDING)],
         name="idx_user_timestamp_desc",
@@ -44,7 +44,6 @@ def init_indexes(db=None) -> None:
         [("user_id", pymongo.ASCENDING), ("city", pymongo.ASCENDING), ("timestamp", pymongo.DESCENDING)],
         name="idx_user_city_timestamp",
     )
-    # 2dsphere automatically skips documents without a 'location' field (polymorphic safe)
     activities.create_index([("location", pymongo.GEOSPHERE)], name="idx_location_2dsphere")
 
 

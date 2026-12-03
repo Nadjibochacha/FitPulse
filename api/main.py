@@ -95,7 +95,6 @@ def read_leaderboard(limit: int = 10):
 
 @app.get("/users/{user_id}/activities")
 def read_recent_activities(user_id: str, limit: int = 20):
-    """Q2: Retrieve a user's last 20 polymorphic activities."""
     activities, latency_ms = get_recent_activities_q2(user_id=user_id, limit=limit)
     return {
         "user_id": user_id,
@@ -107,7 +106,6 @@ def read_recent_activities(user_id: str, limit: int = 20):
 
 @app.get("/analytics/multi-city")
 def read_multicity_anomalies(window_hours: int = 24):
-    """Q4: Flag users logging workouts in 2+ different cities within 24 hours."""
     flagged, latency_ms = detect_multicity_24h_q4(window_hours=window_hours)
     return {
         "window_hours": window_hours,
@@ -119,7 +117,6 @@ def read_multicity_anomalies(window_hours: int = 24):
 
 @app.get("/users/{user_id}/calories/daily")
 def read_daily_calories(user_id: str, days: int = 14):
-    """Q5: Daily calorie expenditure rollup for a user."""
     rollup, latency_ms = get_daily_calorie_rollup_q5(user_id=user_id, days=days)
     return {
         "user_id": user_id,
@@ -134,7 +131,6 @@ def start_live_stream(
     interval_seconds: float = 0.5,
     include_multicity_anomaly: bool = True,
 ):
-    """Start a background stream of polymorphic wearable events."""
     status = get_stream_status()
     if status["is_running"]:
         return {"message": "Stream is already running", "state": status}
@@ -156,13 +152,11 @@ def start_live_stream(
 
 @app.get("/simulate/status")
 def read_stream_status():
-    """Poll real-time progress and average ingestion latency of the wearable stream."""
     return get_stream_status()
 
 
 @app.post("/simulate/stop")
 def halt_live_stream():
-    """Stop an active wearable stream early."""
     return {
         "message": "Stop signal sent to wearable stream",
         "state": stop_wearable_stream(),
@@ -176,7 +170,6 @@ def search_nearby_workouts(
     activity_type: Optional[str] = Query(None, description="Optional filter: running, cycling, hiit, etc."),
     limit: int = Query(20, ge=1, le=100),
 ):
-    """Geospatial proximity search powered by MongoDB 2dsphere index."""
     workouts, latency_ms = find_nearby_workouts(
         lon=lon,
         lat=lat,
@@ -194,7 +187,6 @@ def search_nearby_workouts(
 
 @app.get("/analytics/schema-profile")
 def read_schema_profile(sample_limit: int = Query(5000, ge=10, le=50000)):
-    """Inspect polymorphic field sparsity and per-device schemas across activities."""
     profile, latency_ms = profile_collection_schema(sample_limit=sample_limit)
     return {
         "latency_ms": latency_ms,

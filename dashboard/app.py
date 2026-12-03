@@ -1,5 +1,6 @@
 import json
 import sys
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -12,17 +13,92 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from database import get_db
+from data_generator.stream_simulator import (
+    get_stream_status,
+    run_wearable_stream,
+    stop_wearable_stream,
+)
 from queries.analytics_queries import (
+    find_nearby_workouts,
     get_daily_calorie_rollup_q5,
     get_recent_activities_q2,
     profile_collection_schema,
 )
 from queries.queries import get_streak_leaderboard_q6, ingest_activity_q1
 
+CITY_PRESETS: dict[str, tuple[float, float]] = {
+    "Constantine": (6.6147, 36.3650),
+    "Algiers": (3.0588, 36.7538),
+    "Oran": (-0.6331, 35.6971),
+    "Annaba": (7.7667, 36.9000),
+    "Setif": (5.4137, 36.1898),
+    "Batna": (6.1741, 35.5559),
+    "Touggourt": (6.0580, 33.1053),
+    "Ouargla": (5.3250, 31.9493),
+    "Bejaia": (5.0843, 36.7559),
+    "Tlemcen": (-1.3167, 34.8828),
+    "Ghardaia": (3.6785, 32.4891),
+    "Biskra": (5.7281, 34.8504),
+}
+
 
 @st.cache_resource
 def get_dashboard_db():
     return get_db()
+
+
+def render_stream_sidebar() -> None:
+    """Sidebar controls for Feature 3: Live Wearable Stream Simulator."""
+    st.sidebar.divider()
+    st.sidebar.subheader("Live Wearable Stream")
+
+    status = get_stream_status()
+    is_running = status.get("is_running", False)
+
+    duration_sec = st.sidebar.slider("Duration (seconds)", min_value=5, max_value=120, value=20, step=5)
+    interval_sec = st.sidebar.select_slider(
+        "Event interval (seconds)",
+        options=[0.2, 0.5, 1.0, 2.0],
+        value=0.5,
+    )
+
+    col_start, col_stop = st.sidebar.columns(2)
+    with col_start:
+        if st.button("Start stream", disabled=is_running, width="stretch"):
+            worker = threading.Thread(
+                target=run_wearable_stream,
+                kwargs={
+                    "duration_seconds": duration_sec,
+                    "interval_seconds": interval_sec,
+                    "include_multicity_anomaly": True,
+                },
+                daemon=True,
+            )
+            worker.start()
+            st.rerun()
+
+    with col_stop:
+        if st.button("Stop stream", disabled=not is_running, width="stretch"):
+            stop_wearable_stream()
+            st.rerun()
+
+    if is_running:
+        st.sidebar.info(
+            f"Streaming active: {status['events_ingested']} / {status['target_events']} events "
+            f"(avg {status['avg_latency_ms']:.2f} ms)"
+        )
+    elif status.get("events_ingested", 0) > 0:
+        st.sidebar.success(
+            f"Last run: {status['events_ingested']} events ingested "
+            f"(avg {status['avg_latency_ms']:.2f} ms)"
+        )
+
+    if status.get("last_event"):
+        last = status["last_event"]
+        st.sidebar.caption(
+            f"Latest: `{last.get('device_type')}` by `{last.get('user_id')}` "
+            f"in {last.get('city')} ({last.get('latency_ms')} ms)"
+        )
 
 
 def main() -> None:
@@ -58,6 +134,9 @@ def main() -> None:
         ),
     )
 
+    # Feature 3: Live Wearable Stream Simulator controls in sidebar
+    render_stream_sidebar()
+
     total_activities = db["activities"].count_documents({})
     workout_count = db["activities"].count_documents({"category": "workout"})
     metric_columns = st.columns(3)
@@ -65,8 +144,14 @@ def main() -> None:
     metric_columns[1].metric("Activities", f"{total_activities:,}")
     metric_columns[2].metric("Workouts", f"{workout_count:,}")
 
-    timeline_tab, calories_tab, streaks_tab, schema_tab = st.tabs(
-        ["Activity timeline", "Daily calories", "Streak leaderboard", "Schema explorer"]
+    timeline_tab, calories_tab, streaks_tab, geo_tab, schema_tab = st.tabs(
+        [
+            "Activity timeline",
+            "Daily calories",
+            "Streak leaderboard",
+            "Nearby workouts (Geo)",
+            "Schema explorer",
+        ]
     )
 
     with timeline_tab:
@@ -135,6 +220,67 @@ def main() -> None:
         else:
             st.info("No user streaks found.")
 
+    # Feature 2: 2dsphere Geospatial Nearby Workouts Search
+    with geo_tab:
+        st.subheader("Nearby workouts (2dsphere geospatial search)")
+        c1, c2, c3, c4 = st.columns([2, 1, 1, 1.5])
+
+        with c1:
+            selected_city = st.selectbox(
+                "City center",
+                options=list(CITY_PRESETS.keys()) + ["Custom coordinates"],
+                index=0,
+            )
+
+        if selected_city != "Custom coordinates":
+            default_lon, default_lat = CITY_PRESETS[selected_city]
+        else:
+            default_lon, default_lat = 6.6147, 36.3650
+
+        with c2:
+            lon = st.number_input("Longitude", value=default_lon, format="%.4f")
+        with c3:
+            lat = st.number_input("Latitude", value=default_lat, format="%.4f")
+        with c4:
+            radius_km = st.slider("Radius (km)", min_value=1.0, max_value=100.0, value=15.0, step=1.0)
+
+        activity_filter = st.selectbox(
+            "Filter by activity type",
+            options=["All", "running", "cycling", "hiit", "walking", "strength_training", "trail_running"],
+        )
+        chosen_type = None if activity_filter == "All" else activity_filter
+
+        nearby_workouts, geo_latency_ms = find_nearby_workouts(
+            lon=lon,
+            lat=lat,
+            radius_km=radius_km,
+            activity_type=chosen_type,
+            limit=30,
+            db=db,
+        )
+        st.caption(
+            f"Found {len(nearby_workouts)} workouts within {radius_km:.0f} km of "
+            f"[{lon:.4f}, {lat:.4f}] · Query: {geo_latency_ms:.2f} ms"
+        )
+
+        if nearby_workouts:
+            map_points = []
+            table_rows = []
+            for item in nearby_workouts:
+                coords = (item.get("location") or {}).get("coordinates")
+                if isinstance(coords, list) and len(coords) == 2:
+                    map_points.append({"lon": coords[0], "lat": coords[1]})
+                row = {k: v for k, v in item.items() if k != "location"}
+                table_rows.append(row)
+
+            if map_points:
+                st.map(pd.DataFrame(map_points))
+
+            st.dataframe(pd.DataFrame(table_rows), width="stretch", hide_index=True)
+        else:
+            st.info("No workouts found inside this radius. Try increasing the radius or choosing another city.")
+
+    # Feature 1: Dynamic Polymorphic Schema Profiler
     with schema_tab:
         st.subheader("Polymorphic schema explorer")
         schema, latency_ms = profile_collection_schema(sample_limit=5000, db=db)
