@@ -42,7 +42,7 @@ DEVICE_PROFILES = [
 
 
 def get_next_user_index(users_col) -> int:
-    """Find the highest numeric suffix among existing `user_XXX` IDs."""
+    # Find the highest numeric suffix among existing `user_XXX` IDs
     max_idx = 0
     for uid in users_col.distinct("user_id"):
         match = re.match(r"^user_(\d+)$", str(uid))

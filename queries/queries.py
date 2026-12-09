@@ -10,7 +10,7 @@ from typing import Any
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from database import get_db
 
-
+# A current streak leaderboard
 def update_user_streak_q6(user_id: str, activity_ts: datetime, db=None) -> dict[str, Any]:
     if db is None:
         db = get_db()
@@ -57,7 +57,7 @@ def update_user_streak_q6(user_id: str, activity_ts: datetime, db=None) -> dict[
         "last_active_date": event_day,
     }
 
-
+# A current streak leaderboard
 def get_streak_leaderboard_q6(limit: int = 10, db=None) -> tuple[list[dict[str, Any]], float]:
     if db is None:
         db = get_db()
@@ -83,7 +83,7 @@ def get_streak_leaderboard_q6(limit: int = 10, db=None) -> tuple[list[dict[str, 
     latency_ms = round((time.perf_counter() - start) * 1000, 2)
     return leaderboard, latency_ms
 
-
+# Insert 10 workout-log entries for 3 users
 def ingest_activity_q1(payload: dict[str, Any], db=None) -> tuple[dict[str, Any], float]:
     if db is None:
         db = get_db()
@@ -225,7 +225,7 @@ def run_q1_ten_varied_workouts(db=None) -> dict[str, Any]:
         "max_latency_ms": max(latencies),
     }
 
-
+# Update a user profile
 def update_user_profile_q3(user_id: str, updates: dict[str, Any], db=None) -> tuple[dict[str, Any], float]:
 
     if db is None:

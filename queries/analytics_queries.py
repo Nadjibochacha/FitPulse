@@ -11,10 +11,7 @@ from database import get_db
 def get_recent_activities_q2(
     user_id: str, limit: int = 20, db=None
 ) -> tuple[list[dict[str, Any]], float]:
-    """
-    Q2: Retrieve a user's last 20 activities sorted newest-first,
-    regardless of differing document fields (polymorphic safe).
-    """
+    # Return user's last 20 activities sorted newest-first.
     if db is None:
         db = get_db()
 
@@ -37,10 +34,7 @@ def get_recent_activities_q2(
 def detect_multicity_24h_q4(
     window_hours: int = 24, db=None
 ) -> tuple[list[dict[str, Any]], float]:
-    """
-    Q4: Identify users who logged workouts in two different cities
-    within a 24-hour window.
-    """
+    # dentify users who logged workouts in two different cities
     if db is None:
         db = get_db()
 
@@ -95,10 +89,7 @@ def detect_multicity_24h_q4(
 def get_daily_calorie_rollup_q5(
     user_id: str, days: int = 14, db=None
 ) -> tuple[list[dict[str, Any]], float]:
-    """
-    Q5: Generate a daily calorie expenditure rollup for a given user
-    over the last N days.
-    """
+    # Generate a daily calorie expenditure roll up for a given user over the last N days.
     if db is None:
         db = get_db()
 
@@ -145,10 +136,7 @@ def find_nearby_workouts(
     limit: int = 20,
     db=None,
 ) -> tuple[list[dict[str, Any]], float]:
-    """
-    Geospatial Search: Find workouts within `radius_km` of [lon, lat]
-    using the 2dsphere index, ordered from nearest to farthest.
-    """
+    #  Geospatial Search
     if db is None:
         db = get_db()
 
@@ -197,11 +185,7 @@ def find_nearby_workouts(
 def profile_collection_schema(
     sample_limit: int = 5000, db=None
 ) -> tuple[dict[str, Any], float]:
-    """
-    Dynamic Schema Profiler: Inspect polymorphic documents in `activities`
-    using $objectToArray and $type to measure field presence percentages
-    and per-device schema shapes.
-    """
+    # Dynamic Schema Profiler (activities)
     if db is None:
         db = get_db()
 
